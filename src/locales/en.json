@@ -583,7 +583,7 @@
   },
   "about": {
     "screenTitle": "App Info",
-    "description": "An app that brings language models directly to your phone. Sits on the shoulders of llama.cpp and llama.rn.",
+    "description": "SRK Local AI by Dr. M. Rajkumar (MBBS, DNB General Surgery) · ShazVerse Technologies. Private AI that runs fully on your phone. Built on PocketPal AI, llama.cpp and llama.rn.",
     "supportProject": "Support the Project",
     "supportProjectDescription": "If you enjoy using SRK Local AI, please consider supporting the project by:",
     "githubButton": "Star on GitHub",
@@ -1129,7 +1129,12 @@
         "total": "Total: ",
         "usage": "Usage: "
       },
-      "byteSizes": ["Bytes", "KB", "MB", "GB"]
+      "byteSizes": [
+        "Bytes",
+        "KB",
+        "MB",
+        "GB"
+      ]
     },
     "chatView": {
       "menuItems": {

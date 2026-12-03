@@ -29,6 +29,7 @@ import {resolveHFModelForDownload} from '../utils/hfResolve';
 import {palsHubService} from '../services';
 import {registerDefaultTalents} from '../services/talents';
 import {LOOKIE_DEFAULT_MODEL} from './builtinPalModels';
+import {SRK_PALS, SRK_PALS_SEEDED_KEY, SRK_PALS_VERSION} from './srkPals';
 import {chatTemplates} from '../utils/chat';
 import {defaultCompletionParams} from '../utils/completionSettingsVersions';
 import {parsePalsHubTemplate} from '../utils/palshub-template-parser';
@@ -161,6 +162,9 @@ class PalStore {
 
       // Initialize Pip pal (idempotent — see initializePipPal).
       await this.initializePipPal();
+
+      // Seed SRK built-in pals (once per SRK_PALS_VERSION).
+      await this.initializeSrkPals();
 
       // Register talent engines (idempotent)
       registerDefaultTalents();
@@ -857,6 +861,24 @@ class PalStore {
       await AsyncStorage.setItem(LOOKIE_SEEDED_KEY, 'true');
     } catch (error) {
       console.error('Error initializing Lookie pal:', error);
+    }
+  }
+
+  /** Seed SRK Local AI's built-in medical/study pals; keeps user edits. */
+  private async initializeSrkPals(): Promise<void> {
+    try {
+      const key = SRK_PALS_SEEDED_KEY + SRK_PALS_VERSION;
+      if ((await AsyncStorage.getItem(key)) === 'true') {
+        return;
+      }
+      for (const palData of SRK_PALS) {
+        if (!this.pals.some(p => p.name === palData.name)) {
+          await this.addPal(palData);
+        }
+      }
+      await AsyncStorage.setItem(key, 'true');
+    } catch (error) {
+      console.error('Error initializing SRK pals:', error);
     }
   }
 

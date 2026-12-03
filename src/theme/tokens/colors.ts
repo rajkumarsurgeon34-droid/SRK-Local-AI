@@ -25,8 +25,8 @@ import {withOpacity, stateLayerOpacity} from '../../utils/colorUtils';
 import {TokenColors} from './types';
 
 // Light base colors (verbatim from src/utils/theme.ts:111-147).
-const LIGHT_PRIMARY = '#333333';
-const LIGHT_SECONDARY = '#1E4DF6';
+const LIGHT_PRIMARY = '#0B2545'; // SRK navy
+const LIGHT_SECONDARY = '#9A6700'; // SRK gold (text-safe on white)
 const LIGHT_TERTIARY = '#7880FF';
 const LIGHT_ERROR = '#FF653F';
 const LIGHT_BACKGROUND = '#ffffff';
@@ -39,7 +39,7 @@ export const lightColors: TokenColors = {
   // MD3 base palette (light)
   primary: LIGHT_PRIMARY,
   onPrimary: '#FFFFFF',
-  primaryContainer: '#DEE0E6',
+  primaryContainer: '#DCE6F2',
   onPrimaryContainer: '#2D2F33',
   secondary: LIGHT_SECONDARY,
   onSecondary: '#FFFFFF',
@@ -164,8 +164,8 @@ export const lightColors: TokenColors = {
 // Dark base values from canonical Figma. Where the canonical dark binding
 // differs visibly from the current dark Theme value, the current value
 // wins to avoid visual regression (tracked as a designer follow-up).
-const DARK_PRIMARY = '#DADDE6';
-const DARK_SECONDARY = '#95ABE6';
+const DARK_PRIMARY = '#F4C542'; // SRK gold
+const DARK_SECONDARY = '#F4B400';
 const DARK_TERTIARY = '#80E6E4';
 const DARK_ERROR = '#FF653F';
 const DARK_BACKGROUND = '#000000';
@@ -177,7 +177,7 @@ const DARK_INVERSE_ON_SURFACE = '#333333';
 export const darkColors: TokenColors = {
   // MD3 base palette (dark) — verbatim from canonical Figma
   primary: DARK_PRIMARY,
-  onPrimary: '#44464C',
+  onPrimary: '#0B2545',
   primaryContainer: '#5B5E66',
   onPrimaryContainer: '#DEE0E6',
   secondary: DARK_SECONDARY,
