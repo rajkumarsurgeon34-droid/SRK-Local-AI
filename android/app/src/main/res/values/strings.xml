@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">SRK Local AI</string>
+    <string name="download_channel_name">Model downloads</string>
+</resources>
