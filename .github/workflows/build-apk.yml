@@ -1,0 +1,90 @@
+name: Build SRK Local AI APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # Use llama.rn's prebuilt native libraries (fast build, no Hexagon SDK).
+      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc || true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.21.0'
+
+      - name: Install dependencies
+        run: |
+          npm install -g yarn
+          yarn install --frozen-lockfile || yarn install
+
+      - name: Restore enriched-markdown native assets
+        run: INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Placeholder Firebase config (cloud features are off in SRK builds)
+        run: |
+          cat > android/app/google-services.json << 'EOL'
+          {
+            "project_info": {"project_number": "000000000000", "project_id": "srk-local-ai", "storage_bucket": "srk-local-ai.appspot.com"},
+            "client": [{
+              "client_info": {"mobilesdk_app_id": "1:000000000000:android:0000000000000000", "android_client_info": {"package_name": "com.srk.localai"}},
+              "api_key": [{"current_key": "placeholder"}]
+            }]
+          }
+          EOL
+
+      - name: App settings (.env)
+        run: |
+          cat > .env << 'EOL'
+          FIREBASE_FUNCTIONS_URL=https://localhost.invalid
+          SUPABASE_URL=https://localhost.invalid
+          SUPABASE_ANON_KEY=none
+          PALSHUB_API_BASE_URL=https://localhost.invalid
+          APP_URL=srklocalai://app
+          ENABLE_PALSHUB_INTEGRATION=false
+          ENABLE_AUTHENTICATION=false
+          ENABLE_OFFLINE_MODE=true
+          GOOGLE_IOS_CLIENT_ID=none
+          GOOGLE_WEB_CLIENT_ID=none
+          EOL
+
+      - name: Build APK
+        working-directory: android
+        run: ./gradlew assembleProdRelease --no-daemon
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/prod/release/*.apk out/SRK-Local-AI.apk
+          ls -lh out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SRK-Local-AI-apk
+          path: out/SRK-Local-AI.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: SRK Local AI (build ${{ github.run_number }})
+          body: Install SRK-Local-AI.apk on your Android phone. Download a model inside the app, then chat offline.
+          files: out/SRK-Local-AI.apk
