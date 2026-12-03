@@ -61,6 +61,7 @@ import {
 } from './src/screens';
 import PalsScreen from './src/screens/PalsScreen';
 import {OnboardingStack} from './src/screens/OnboardingScreens';
+import {SrkLockGate} from './src/components/SrkLockGate';
 
 // Check if app is in debug mode
 const isDebugMode = __DEV__;
@@ -263,6 +264,7 @@ const App = observer(() => {
                 </PlusA11yScope>
                 <PlusHost />
               </NavigationContainer>
+              <SrkLockGate />
             </L10nContext.Provider>
           </PaperProvider>
         </KeyboardProvider>

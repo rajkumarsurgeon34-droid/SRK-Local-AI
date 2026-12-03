@@ -11,6 +11,11 @@ import {
   Image,
 } from 'react-native';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
+import {
+  buildDocumentPrompt,
+  isDocumentSupported,
+  pickDocumentText,
+} from '../../services/srk/documentText';
 import {useCameraPermission} from 'react-native-vision-camera';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 
@@ -381,6 +386,29 @@ export const ChatInput = observer(
       }
     };
 
+    // SRK: attach a PDF / Word / text document and ask about it offline
+    const handlePickDocument = async () => {
+      setShowImageUploadMenu(false);
+      try {
+        modelStore.disableAutoRelease('srk-document');
+        const doc = await pickDocumentText();
+        if (doc) {
+          const question = value.trim() || 'Summarise the key points.';
+          handleChangeText(buildDocumentPrompt(doc, question));
+          if (doc.truncated) {
+            Alert.alert(
+              'Large document',
+              'Only the first part fits in the AI memory. For a big book, ask about one chapter at a time (copy that chapter into a separate file).',
+            );
+          }
+        }
+      } catch (error: any) {
+        Alert.alert('Could not read document', String(error?.message ?? error));
+      } finally {
+        modelStore.enableAutoRelease('srk-document');
+      }
+    };
+
     // Remove an image from the selection
     const handleRemoveImage = (index: number) => {
       const newImages = [...selectedImages];
@@ -421,7 +449,8 @@ export const ChatInput = observer(
     const onSurfaceColor = currentActivePal?.color?.[0] || theme.colors.text;
     const onSurfaceColorVariant = onSurfaceColor + '55'; // for disabled state or placeholder text
     // // Plus button state
-    const isPlusButtonEnabled = !isStreaming && isVisionEnabled;
+    const isPlusButtonEnabled =
+      !isStreaming && (isVisionEnabled || isDocumentSupported());
     const plusColor = isPlusButtonEnabled
       ? onSurfaceColor
       : onSurfaceColorVariant;
@@ -574,16 +603,27 @@ export const ChatInput = observer(
                         <PlusIcon width={20} height={20} stroke={plusColor} />
                       </TouchableOpacity>
                     }>
-                    <Menu.Item
-                      label={l10n.camera?.takePhoto || 'Camera'}
-                      icon="camera"
-                      onPress={handleTakePhoto}
-                    />
-                    <Menu.Item
-                      label={l10n.common?.gallery || 'Gallery'}
-                      icon="image"
-                      onPress={handleSelectImages}
-                    />
+                    {isVisionEnabled && (
+                      <Menu.Item
+                        label={l10n.camera?.takePhoto || 'Camera'}
+                        icon="camera"
+                        onPress={handleTakePhoto}
+                      />
+                    )}
+                    {isVisionEnabled && (
+                      <Menu.Item
+                        label={l10n.common?.gallery || 'Gallery'}
+                        icon="image"
+                        onPress={handleSelectImages}
+                      />
+                    )}
+                    {isDocumentSupported() && (
+                      <Menu.Item
+                        label="Document (PDF / Word / TXT)"
+                        icon="file-document-outline"
+                        onPress={handlePickDocument}
+                      />
+                    )}
                   </Menu>
                 )}
 

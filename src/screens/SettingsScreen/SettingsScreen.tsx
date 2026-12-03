@@ -49,6 +49,7 @@ import {
 import {AuthSheet} from '../../components/PalsHub';
 import {AccountCard} from './AccountCard';
 import {LocalApiServerCard} from './LocalApiServerCard';
+import {SrkVaultCard} from './SrkVaultCard';
 import {PurchasesCard} from './PurchasesCard';
 
 import {useTheme} from '../../hooks';
@@ -1689,6 +1690,7 @@ export const SettingsScreen: React.FC = observer(() => {
 
           <AccountCard />
 
+          <SrkVaultCard />
           <LocalApiServerCard />
 
           {/* Export Options */}

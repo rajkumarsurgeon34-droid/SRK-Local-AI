@@ -523,3 +523,112 @@ const getSaveDirectory = (): string => {
     return RNFS.DownloadDirectoryPath;
   }
 };
+
+// ---------------------------------------------------------------------------
+// SRK: export a chat as a print-ready Word document (large, dark fonts).
+// Word, WPS, Google Docs and LibreOffice open HTML-based .doc files; from
+// there it can be saved as .docx or PDF.
+// ---------------------------------------------------------------------------
+const srkEscape = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+const srkInline = (s: string) =>
+  srkEscape(s)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/(^|[^*])\*(?!\s)(.+?)\*/g, '$1<i>$2</i>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+export const srkMarkdownToHtml = (md: string): string => {
+  const out: string[] = [];
+  let list: 'ul' | 'ol' | null = null;
+  const closeList = () => {
+    if (list) {
+      out.push(`</${list}>`);
+      list = null;
+    }
+  };
+  for (const raw of md.replace(/\r/g, '').split('\n')) {
+    const line = raw.trimEnd();
+    const h = line.match(/^(#{1,4})\s+(.*)$/);
+    const ul = line.match(/^\s*[-*•]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if (h) {
+      closeList();
+      const level = Math.min(h[1].length + 1, 4);
+      out.push(`<h${level}>${srkInline(h[2])}</h${level}>`);
+    } else if (ul) {
+      if (list !== 'ul') {
+        closeList();
+        out.push('<ul>');
+        list = 'ul';
+      }
+      out.push(`<li>${srkInline(ul[1])}</li>`);
+    } else if (ol) {
+      if (list !== 'ol') {
+        closeList();
+        out.push('<ol>');
+        list = 'ol';
+      }
+      out.push(`<li>${srkInline(ol[1])}</li>`);
+    } else if (!line.trim()) {
+      closeList();
+    } else if (/^\|.*\|$/.test(line.trim())) {
+      closeList();
+      if (/^\|[\s:|-]+\|$/.test(line.trim())) {
+        continue;
+      }
+      const cells = line.trim().slice(1, -1).split('|');
+      out.push(
+        `<table><tr>${cells.map(c => `<td>${srkInline(c.trim())}</td>`).join('')}</tr></table>`,
+      );
+    } else {
+      closeList();
+      out.push(`<p>${srkInline(line)}</p>`);
+    }
+  }
+  closeList();
+  return out.join('\n');
+};
+
+export const exportChatSessionAsWord = async (
+  sessionId: string,
+): Promise<void> => {
+  const sessionData = await chatSessionRepository.getSessionById(sessionId);
+  if (!sessionData) {
+    throw new Error('Session not found');
+  }
+  const {session, messages} = sessionData;
+  const title = session.title.replace(/\s+/g, ' ').trim();
+  const body: string[] = [];
+  for (const msg of [...messages].reverse()) {
+    const exported = toExportedMessage(msg);
+    const isUser = exported.author === userId;
+    body.push(
+      `<div class="${isUser ? 'q' : 'a'}"><div class="role">${
+        isUser ? 'Question' : 'Answer'
+      }</div>${srkMarkdownToHtml(exported.text ?? '')}</div>`,
+    );
+  }
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${srkEscape(
+    title,
+  )}</title><style>
+body{font-family:Calibri,Arial,sans-serif;font-size:14pt;color:#000000;line-height:1.5}
+h1{font-size:22pt;color:#0B2545}h2{font-size:18pt;color:#0B2545}h3{font-size:16pt;color:#0B2545}h4{font-size:15pt;color:#0B2545}
+.role{font-weight:bold;font-size:12pt;color:#9A6700;text-transform:uppercase;margin-top:12pt}
+.q{background:#F2F5FA;padding:6pt;border-left:4pt solid #0B2545}
+td{border:1px solid #000;padding:4pt;font-size:13pt}table{border-collapse:collapse}
+.foot{font-size:10pt;color:#333333;margin-top:24pt}
+</style></head><body><h1>${srkEscape(title)}</h1>${body.join(
+    '\n',
+  )}<p class="foot">Made with SRK Local AI · ${format(
+    new Date(),
+    'dd MMM yyyy',
+  )}</p></body></html>`;
+  const timestamp = format(new Date(), 'yyyy-MM-dd_HH-mm');
+  const safe = title.replace(/[^a-z0-9]+/gi, '_').slice(0, 40) || 'chat';
+  await shareJsonData(
+    html,
+    `SRK_${safe}_${timestamp}.doc`,
+    'application/msword',
+  );
+};

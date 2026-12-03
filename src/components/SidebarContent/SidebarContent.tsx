@@ -1,7 +1,7 @@
 import React, {useContext, useEffect, useState} from 'react';
 import {TouchableOpacity, View, Alert, SectionList} from 'react-native';
 import {observer} from 'mobx-react';
-import {Divider, Drawer, Text} from 'react-native-paper';
+import {Divider, Drawer, Searchbar, Text} from 'react-native-paper';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {DrawerContentComponentProps} from '@react-navigation/drawer';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -316,12 +316,19 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
 
     // Convert groupedSessions to SectionList format
     // observer() HOC handles MobX reactivity, transformation is cheap
-    const sections = Object.entries(chatSessionStore.groupedSessions).map(
-      ([dateLabel, sessions]) => ({
+    // SRK: search chats by title
+    const [chatQuery, setChatQuery] = useState('');
+    const q = chatQuery.trim().toLowerCase();
+    const sections = Object.entries(chatSessionStore.groupedSessions)
+      .map(([dateLabel, sessions]) => ({
         title: dateLabel,
-        data: sessions,
-      }),
-    );
+        data: q
+          ? sessions.filter(sess =>
+              (sess.title ?? '').toLowerCase().includes(q),
+            )
+          : sessions,
+      }))
+      .filter(section => section.data.length > 0);
 
     useEffect(() => {
       chatSessionStore.loadSessionList();
@@ -668,15 +675,26 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               />
             </>
           ) : (
-            <SectionList
-              sections={sections}
-              keyExtractor={keyExtractor}
-              renderItem={renderItem}
-              renderSectionHeader={renderSectionHeader}
-              ListHeaderComponent={ListHeaderComponent}
-              stickySectionHeadersEnabled={false}
-              contentContainerStyle={styles.scrollViewContent}
-            />
+            <>
+              <Searchbar
+                placeholder="Search chats"
+                value={chatQuery}
+                onChangeText={setChatQuery}
+                style={{marginHorizontal: 12, marginBottom: 4, height: 44}}
+                inputStyle={{minHeight: 44}}
+                testID="srk-chat-search"
+              />
+              <SectionList
+                sections={sections}
+                keyExtractor={keyExtractor}
+                renderItem={renderItem}
+                renderSectionHeader={renderSectionHeader}
+                ListHeaderComponent={ListHeaderComponent}
+                stickySectionHeadersEnabled={false}
+                contentContainerStyle={styles.scrollViewContent}
+                keyboardShouldPersistTaps="handled"
+              />
+            </>
           )}
         </View>
         <RenameModal

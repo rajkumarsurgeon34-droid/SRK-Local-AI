@@ -31,6 +31,7 @@ class MainApplication : Application(), ReactApplication {
               add(DownloadPackage())
               add(NavigationBarPackage())
               add(SpeechPlaybackPackage())
+              add(com.pocketpal.srk.SrkPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"
