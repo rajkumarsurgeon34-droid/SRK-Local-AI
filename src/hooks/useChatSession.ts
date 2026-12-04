@@ -44,6 +44,7 @@ import {
   visibleStepContent,
 } from '../utils/chat';
 import {acquireKeepAwake} from '../utils/keepAwake';
+import {routeBeforeSend} from '../services/srk/smartModel';
 import {vtrace} from '../utils/voiceTrace';
 import {LLAMARN_ERROR_PATTERNS} from '../utils/llamaRnErrors';
 import {
@@ -690,6 +691,14 @@ export const useChatSession = (
     opts: SendOptions = {},
   ): Promise<UndoneSend | undefined> => {
     const sentFrom = chatSessionStore.activeSessionId;
+    // SRK: Smart model switch — load the best model for this message.
+    if (!modelStore.isGenerationBusy) {
+      const srkSession = chatSessionStore.sessions.find(s => s.id === sentFrom);
+      const srkPal = srkSession?.activePalId
+        ? palStore.pals.find(p => p.id === srkSession.activePalId)
+        : undefined;
+      await routeBeforeSend(message.text, message.imageUris, srkPal);
+    }
     const stopsAtSend = stopsBeforeLease.current;
     if (modelStore.isGenerationBusy) {
       chatSessionStore.setIsStopping(true);
