@@ -11,15 +11,18 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
-      # Use llama.rn's prebuilt native libraries (fast build, no Hexagon SDK).
-      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'false'
+      # Build the AI engine from source so PocketPal's native fixes in
+      # patches/llama.rn+*.patch (Adreno/OpenCL crash fix, multimodal fixes)
+      # are compiled in. Prebuilt binaries skip them and crash on some GPUs.
+      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'true'
+      ORG_GRADLE_PROJECT_rnllamaVariants: 'rnllama,rnllama_v8,rnllama_v8_2,rnllama_v8_2_dotprod,rnllama_v8_2_dotprod_i8mm,rnllama_v8_2_dotprod_i8mm_hexagon_opencl'
     steps:
       - uses: actions/checkout@v4
 
       - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc || true
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache || true
 
       - uses: actions/setup-node@v4
         with:
@@ -33,11 +36,23 @@ jobs:
       - name: Restore enriched-markdown native assets
         run: INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
 
+      - name: Cache llama.rn native build tree
+        uses: actions/cache@v4
+        with:
+          path: node_modules/llama.rn/android/.cxx
+          key: ${{ runner.os }}-cxx-${{ hashFiles('yarn.lock', 'patches/**') }}
+
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: 'gradle'
+
+      - name: Set up the Hexagon SDK (Snapdragon NPU backend)
+        uses: ./.github/actions/setup-hexagon-sdk
+
+      - name: Set up ccache
+        uses: ./.github/actions/setup-ccache
 
       - name: Placeholder Firebase config (cloud features are off in SRK builds)
         run: |
@@ -68,7 +83,10 @@ jobs:
 
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleProdRelease --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew assembleProdRelease --no-daemon 2>&1 | tee android-build.log
+          grep -F "Building rnllama variants" android-build.log || true
 
       - name: Rename APK
         run: |
