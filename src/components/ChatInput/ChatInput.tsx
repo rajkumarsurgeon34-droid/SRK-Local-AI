@@ -13,8 +13,10 @@ import {
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import {
   buildDocumentPrompt,
+  buildPhotoPrompt,
   isDocumentSupported,
   pickDocumentText,
+  recognizeImageText,
 } from '../../services/srk/documentText';
 import {useCameraPermission} from 'react-native-vision-camera';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
@@ -409,6 +411,50 @@ export const ChatInput = observer(
       }
     };
 
+    // SRK: scan text from a photo (offline OCR) and ask about it
+    const runOcr = async (fromCamera: boolean) => {
+      try {
+        modelStore.disableAutoRelease('srk-ocr');
+        if (fromCamera && !hasPermission) {
+          const ok = await requestPermission();
+          if (!ok) {
+            Alert.alert(
+              l10n.camera.permissionTitle,
+              l10n.camera.permissionMessage,
+            );
+            return;
+          }
+        }
+        const result = fromCamera
+          ? await launchCamera({mediaType: 'photo', quality: 1})
+          : await launchImageLibrary({
+              mediaType: 'photo',
+              selectionLimit: 1,
+              quality: 1,
+            });
+        const uri = result.assets?.[0]?.uri;
+        if (!uri) {
+          return;
+        }
+        const text = await recognizeImageText(uri);
+        const question = value.trim() || 'Explain this simply.';
+        handleChangeText(buildPhotoPrompt(text, question));
+      } catch (error: any) {
+        Alert.alert('Could not read photo', String(error?.message ?? error));
+      } finally {
+        modelStore.enableAutoRelease('srk-ocr');
+      }
+    };
+
+    const handleScanText = () => {
+      setShowImageUploadMenu(false);
+      Alert.alert('Scan text from photo', 'Works offline. Choose a source:', [
+        {text: 'Camera', onPress: () => runOcr(true)},
+        {text: 'Gallery', onPress: () => runOcr(false)},
+        {text: 'Cancel', style: 'cancel'},
+      ]);
+    };
+
     // Remove an image from the selection
     const handleRemoveImage = (index: number) => {
       const newImages = [...selectedImages];
@@ -615,6 +661,13 @@ export const ChatInput = observer(
                         label={l10n.common?.gallery || 'Gallery'}
                         icon="image"
                         onPress={handleSelectImages}
+                      />
+                    )}
+                    {isDocumentSupported() && (
+                      <Menu.Item
+                        label="Scan text from photo"
+                        icon="text-recognition"
+                        onPress={handleScanText}
                       />
                     )}
                     {isDocumentSupported() && (

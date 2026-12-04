@@ -227,6 +227,9 @@ dependencies {
 
     // SRK: offline PDF text extraction
     implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+    // SRK: offline OCR (bundled models, no Play Services download)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+    implementation 'com.google.mlkit:text-recognition-devanagari:16.0.1'
 
     // Room dependencies for DownloadModule
     def room_version = "2.8.2"

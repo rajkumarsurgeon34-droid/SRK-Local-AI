@@ -7,7 +7,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class SrkPackage : ReactPackage {
   override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
-    listOf(SrkDocumentModule(reactContext))
+    listOf(SrkDocumentModule(reactContext), SrkShareModule(reactContext), SrkReminderModule(reactContext))
 
   override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
     emptyList()

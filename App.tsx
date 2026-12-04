@@ -62,6 +62,8 @@ import {
 import PalsScreen from './src/screens/PalsScreen';
 import {OnboardingStack} from './src/screens/OnboardingScreens';
 import {SrkLockGate} from './src/components/SrkLockGate';
+import {SrkShareReceiver} from './src/components/SrkShareReceiver';
+import {SrkShareScreen} from './src/screens/SrkShareScreen';
 
 // Check if app is in debug mode
 const isDebugMode = __DEV__;
@@ -200,6 +202,14 @@ const App = observer(() => {
                             }}
                           />
                           <Drawer.Screen
+                            name={ROUTES.SRK_SHARE}
+                            component={gestureHandlerRootHOC(SrkShareScreen)}
+                            options={{
+                              headerStyle: styles.headerWithoutDivider,
+                              title: 'Share Models (Wi-Fi)',
+                            }}
+                          />
+                          <Drawer.Screen
                             name={ROUTES.APP_INFO}
                             component={gestureHandlerRootHOC(AboutScreen)}
                             options={{
@@ -265,6 +275,7 @@ const App = observer(() => {
                 <PlusHost />
               </NavigationContainer>
               <SrkLockGate />
+              <SrkShareReceiver />
             </L10nContext.Provider>
           </PaperProvider>
         </KeyboardProvider>

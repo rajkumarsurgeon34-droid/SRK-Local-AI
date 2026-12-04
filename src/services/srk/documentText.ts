@@ -100,3 +100,87 @@ export function buildDocumentPrompt(doc: PickedDocument, question: string) {
   }`;
   return `${header}\n"""\n${doc.text}\n"""\n\nAnswer using only the document above. If the answer is not in it, say so.\nQuestion: ${question}`;
 }
+
+// ---------------------------------------------------------------------------
+// Photo → text (offline OCR) and content shared from other apps
+// ---------------------------------------------------------------------------
+const nativeDoc = (NativeModules as any).SrkDocument as
+  | {
+      recognizeImage: (uri: string) => Promise<string>;
+      getSharedContent: () => Promise<{
+        mimeType: string;
+        text?: string;
+        subject?: string;
+        uri?: string;
+        name?: string;
+      } | null>;
+      extractText: (
+        uri: string,
+        name: string,
+        s: number,
+        e: number,
+      ) => Promise<string>;
+    }
+  | undefined;
+
+export async function recognizeImageText(uri: string): Promise<string> {
+  if (!nativeDoc) {
+    throw new Error('Photo text reading is not available on this device.');
+  }
+  const text = cleanText(await nativeDoc.recognizeImage(uri));
+  if (!text) {
+    throw new Error(
+      'No text found in the photo. Try a clearer, well-lit photo.',
+    );
+  }
+  return text.length > SRK_DOC_MAX_CHARS
+    ? text.slice(0, SRK_DOC_MAX_CHARS)
+    : text;
+}
+
+export function buildPhotoPrompt(text: string, question: string) {
+  return `Text scanned from a photo:\n"""\n${text}\n"""\n\nThe scan may contain small OCR errors. Answer using the text above.\nQuestion: ${question}`;
+}
+
+/**
+ * Reads anything shared into SRK Local AI from another app (SRK Scribe,
+ * SRK PDF, WhatsApp, Files…) and returns a ready-to-send chat message.
+ */
+export async function readSharedContent(): Promise<string | null> {
+  if (!nativeDoc) {
+    return null;
+  }
+  const shared = await nativeDoc.getSharedContent();
+  if (!shared) {
+    return null;
+  }
+  const question = 'Summarise the key points.';
+  if (shared.uri) {
+    const name = shared.name ?? 'shared';
+    if (shared.mimeType.startsWith('image/')) {
+      return buildPhotoPrompt(await recognizeImageText(shared.uri), question);
+    }
+    let raw = await nativeDoc.extractText(shared.uri, name, 0, 0);
+    raw = raw.replace(/^\[\[pages:\d+-\d+ of \d+\]\]\n/, '');
+    const text = cleanText(raw);
+    const truncated = text.length > SRK_DOC_MAX_CHARS;
+    return buildDocumentPrompt(
+      {
+        name,
+        text: truncated ? text.slice(0, SRK_DOC_MAX_CHARS) : text,
+        truncated,
+      },
+      question,
+    );
+  }
+  if (shared.text) {
+    const text = shared.text.slice(0, SRK_DOC_MAX_CHARS);
+    return text.length > 400
+      ? buildDocumentPrompt(
+          {name: shared.subject ?? 'shared text', text, truncated: false},
+          question,
+        )
+      : text;
+  }
+  return null;
+}
