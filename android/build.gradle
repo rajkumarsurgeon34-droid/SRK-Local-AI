@@ -45,3 +45,10 @@ allprojects {
         }
     }
 }
+
+// SRK: Tesseract4Android is published on JitPack
+allprojects {
+    repositories {
+        maven { url 'https://jitpack.io' }
+    }
+}

@@ -2,7 +2,12 @@ package com.pocketpal.srk
 
 import android.content.Intent
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.provider.OpenableColumns
+import com.googlecode.tesseract.android.TessBaseAPI
 import com.facebook.react.bridge.Arguments
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
@@ -89,6 +94,61 @@ class SrkDocumentModule(private val ctx: ReactApplicationContext) :
         promise.resolve(best)
       } catch (t: Throwable) {
         promise.reject("SRK_OCR_ERROR", t.message ?: "Could not read the photo", t)
+      }
+    }.start()
+  }
+
+
+  // ---------------- Tamil OCR (Tesseract, offline) ----------------
+  private fun tessDataDir(): File {
+    val base = File(ctx.filesDir, "tesseract")
+    val dir = File(base, "tessdata")
+    dir.mkdirs()
+    for (lang in listOf("tam", "eng")) {
+      val out = File(dir, "$lang.traineddata")
+      if (!out.exists() || out.length() == 0L) {
+        ctx.assets.open("tessdata/$lang.traineddata").use { input ->
+          out.outputStream().use { input.copyTo(it) }
+        }
+      }
+    }
+    return base
+  }
+
+  private fun loadBitmap(uri: String): Bitmap {
+    val u = Uri.parse(uri)
+    val bmp = if (Build.VERSION.SDK_INT >= 28) {
+      // ImageDecoder applies the camera's EXIF rotation automatically.
+      ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, u)) { d, info, _ ->
+        d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val max = maxOf(info.size.width, info.size.height)
+        if (max > 3000) {
+          val f = 3000f / max
+          d.setTargetSize((info.size.width * f).toInt(), (info.size.height * f).toInt())
+        }
+      }
+    } else {
+      open(uri).use { BitmapFactory.decodeStream(it) }
+        ?: throw IllegalStateException("Could not open the photo")
+    }
+    return if (bmp.config == Bitmap.Config.ARGB_8888) bmp else bmp.copy(Bitmap.Config.ARGB_8888, false)
+  }
+
+  /** Offline OCR for Tamil (with English words) using Tesseract. */
+  @ReactMethod
+  fun recognizeTamil(uri: String, promise: Promise) {
+    Thread {
+      val tess = TessBaseAPI()
+      try {
+        val dataPath = tessDataDir().absolutePath
+        if (!tess.init(dataPath, "tam+eng")) throw IllegalStateException("Tamil OCR data missing")
+        tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
+        tess.setImage(loadBitmap(uri))
+        promise.resolve(tess.getUTF8Text() ?: "")
+      } catch (t: Throwable) {
+        promise.reject("SRK_OCR_ERROR", t.message ?: "Could not read the photo", t)
+      } finally {
+        try { tess.recycle() } catch (_: Throwable) {}
       }
     }.start()
   }

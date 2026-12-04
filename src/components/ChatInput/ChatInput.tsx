@@ -412,7 +412,7 @@ export const ChatInput = observer(
     };
 
     // SRK: scan text from a photo (offline OCR) and ask about it
-    const runOcr = async (fromCamera: boolean) => {
+    const runOcr = async (fromCamera: boolean, language: 'latin' | 'tamil') => {
       try {
         modelStore.disableAutoRelease('srk-ocr');
         if (fromCamera && !hasPermission) {
@@ -436,7 +436,7 @@ export const ChatInput = observer(
         if (!uri) {
           return;
         }
-        const text = await recognizeImageText(uri);
+        const text = await recognizeImageText(uri, language);
         const question = value.trim() || 'Explain this simply.';
         handleChangeText(buildPhotoPrompt(text, question));
       } catch (error: any) {
@@ -448,9 +448,15 @@ export const ChatInput = observer(
 
     const handleScanText = () => {
       setShowImageUploadMenu(false);
-      Alert.alert('Scan text from photo', 'Works offline. Choose a source:', [
-        {text: 'Camera', onPress: () => runOcr(true)},
-        {text: 'Gallery', onPress: () => runOcr(false)},
+      const chooseSource = (language: 'latin' | 'tamil') =>
+        Alert.alert('Scan text from photo', 'Works offline. Choose a source:', [
+          {text: 'Camera', onPress: () => runOcr(true, language)},
+          {text: 'Gallery', onPress: () => runOcr(false, language)},
+          {text: 'Cancel', style: 'cancel'},
+        ]);
+      Alert.alert('Language of the page', 'Which language is printed?', [
+        {text: 'தமிழ் Tamil', onPress: () => chooseSource('tamil')},
+        {text: 'English / Hindi', onPress: () => chooseSource('latin')},
         {text: 'Cancel', style: 'cancel'},
       ]);
     };

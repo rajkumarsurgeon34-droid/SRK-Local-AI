@@ -15,3 +15,4 @@
 -dontwarn com.gemalto.jp2.**
 -dontwarn com.tom_roush.**
 -keep class com.google.mlkit.** { *; }
+-keep class com.googlecode.tesseract.** { *; }

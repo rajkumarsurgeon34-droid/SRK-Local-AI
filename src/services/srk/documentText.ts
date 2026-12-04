@@ -107,6 +107,7 @@ export function buildDocumentPrompt(doc: PickedDocument, question: string) {
 const nativeDoc = (NativeModules as any).SrkDocument as
   | {
       recognizeImage: (uri: string) => Promise<string>;
+      recognizeTamil: (uri: string) => Promise<string>;
       getSharedContent: () => Promise<{
         mimeType: string;
         text?: string;
@@ -123,11 +124,20 @@ const nativeDoc = (NativeModules as any).SrkDocument as
     }
   | undefined;
 
-export async function recognizeImageText(uri: string): Promise<string> {
+export type OcrLanguage = 'latin' | 'tamil';
+
+export async function recognizeImageText(
+  uri: string,
+  language: OcrLanguage = 'latin',
+): Promise<string> {
   if (!nativeDoc) {
     throw new Error('Photo text reading is not available on this device.');
   }
-  const text = cleanText(await nativeDoc.recognizeImage(uri));
+  const raw =
+    language === 'tamil'
+      ? await nativeDoc.recognizeTamil(uri)
+      : await nativeDoc.recognizeImage(uri);
+  const text = cleanText(raw);
   if (!text) {
     throw new Error(
       'No text found in the photo. Try a clearer, well-lit photo.',
@@ -158,7 +168,14 @@ export async function readSharedContent(): Promise<string | null> {
   if (shared.uri) {
     const name = shared.name ?? 'shared';
     if (shared.mimeType.startsWith('image/')) {
-      return buildPhotoPrompt(await recognizeImageText(shared.uri), question);
+      let text = '';
+      try {
+        text = await recognizeImageText(shared.uri, 'latin');
+      } catch {}
+      if (text.replace(/[^A-Za-z\u0900-\u097F]/g, '').length < 40) {
+        text = await recognizeImageText(shared.uri, 'tamil');
+      }
+      return buildPhotoPrompt(text, question);
     }
     let raw = await nativeDoc.extractText(shared.uri, name, 0, 0);
     raw = raw.replace(/^\[\[pages:\d+-\d+ of \d+\]\]\n/, '');
